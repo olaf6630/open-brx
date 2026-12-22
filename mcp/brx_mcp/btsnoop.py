@@ -28,6 +28,8 @@ ATT_CID = 0x0004
 
 def parse_btsnoop(path: str | Path) -> list[dict[str, Any]]:
     data = Path(path).read_bytes()
+    if len(data) < 16:
+        raise ValueError("not a btsnoop file (truncated header)")
     if data[:8] != b"btsnoop\x00":
         raise ValueError("not a btsnoop file (bad magic)")
     datalink = struct.unpack(">I", data[12:16])[0]
@@ -36,6 +38,8 @@ def parse_btsnoop(path: str | Path) -> list[dict[str, Any]]:
     while offset + 24 <= len(data):
         _orig, incl, flags, _drops, ts = struct.unpack(">IIIIq", data[offset:offset + 24])
         offset += 24
+        if offset + incl > len(data):
+            break
         pkt = data[offset:offset + incl]
         offset += incl
         packets.append({"ts_us": ts, "flags": flags, "data": pkt,
